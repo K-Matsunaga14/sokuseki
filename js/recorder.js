@@ -26,6 +26,7 @@ export class Recorder {
     this.trackId = null;
     this.lastSaved = null;      // 最後に保存した点
     this.wakeLock = null;
+    this.forceWakeLock = false; // ポケットモード中は、設定がOFFでも画面を消さない
     this.recording = false;
     // コールバック（app.js が差し替える）
     this.onPosition = () => {}; // 生の位置（現在地マーカー用）
@@ -164,7 +165,7 @@ export class Recorder {
   }
 
   async requestWakeLock() {
-    if (!this.settings.wakeLock || !this.wakeLockSupported) {
+    if (!(this.settings.wakeLock || this.forceWakeLock) || !this.wakeLockSupported) {
       this.onWakeLock(false);
       return;
     }

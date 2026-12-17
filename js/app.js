@@ -9,11 +9,12 @@ import { Playback } from './playback.js';
 import * as backup from './backup.js';
 import * as lock from './lock.js';
 import * as storage from './storage.js';
+import { PocketMode } from './pocket.js';
 import {
   $, el, haversine, fmtDistance, fmtDuration, dateKey, fmtDateKey, fmtTime, fmtDateTime, colorForIndex,
 } from './util.js';
 
-const APP_VERSION = '1.1.2';
+const APP_VERSION = '1.2.0';
 
 // このモジュールが読み込めた＝起動できたので、起動失敗の案内を消す
 document.getElementById('boot-error')?.remove();
@@ -34,6 +35,7 @@ const state = {
 const recorder = new Recorder();
 let mapView;
 let playback;
+let pocket;
 
 // =============================================================
 // 起動
@@ -93,6 +95,7 @@ async function main() {
   });
 
   // 5) UIのイベントを設定
+  pocket = new PocketMode(pocketStatus, onPocketChange);
   bindUI();
 
   // 6) 現在地の表示を始める（記録はしない）
@@ -375,6 +378,29 @@ function updateRecButton() {
   $('#btn-rec').setAttribute('aria-pressed', String(on));
   $('#rec-label').textContent = on ? '記録停止' : '記録開始';
   document.body.classList.toggle('recording', on);
+  $('#btn-pocket').hidden = !on;
+  if (!on) pocket.exit();
+}
+
+/** ポケットモードの画面に出す状態 */
+function pocketStatus() {
+  const pts = state.tracks.get(recorder.trackId)?.points || [];
+  const last = pts.length ? `最後の記録: ${fmtDuration(Date.now() - pts[pts.length - 1].t)}前` : 'GPSを待っています';
+  return `記録中 ${fmtClock(Date.now() - state.recStartedAt)}\n${$('#rec-dist').textContent}・${last}`;
+}
+
+/** ポケットモードの開始・解除：画面が自動で消えないようにする */
+async function onPocketChange(on) {
+  recorder.forceWakeLock = on;
+  if (!on) {
+    if (!state.settings.wakeLock) recorder.releaseWakeLock();
+    mapView.invalidate();
+    return;
+  }
+  await recorder.requestWakeLock();
+  if (!recorder.wakeLock || recorder.wakeLock.released) {
+    pocket.note('この端末では、画面が自動で消えるのを防げませんでした。省電力モードを切るか、端末の自動ロックを「なし」にしてください。');
+  }
 }
 
 function trackDistance(tr) {
@@ -403,6 +429,7 @@ function updateRecInfo() {
 function tickRecording() {
   if (!recorder.recording) return;
   $('#rec-state').textContent = `記録中 ${fmtClock(Date.now() - state.recStartedAt)}`;
+  pocket.refresh();
 }
 
 function fmtClock(ms) {
@@ -808,6 +835,7 @@ function busy(on, msg = '処理中…') {
 // =============================================================
 function bindUI() {
   $('#btn-rec').addEventListener('click', () => (recorder.recording ? stopRecording() : startRecording()));
+  $('#btn-pocket').addEventListener('click', () => { playback.pause(); pocket.enter(); });
   $('#btn-play').addEventListener('click', () => playback.toggle());
   $('#btn-end').addEventListener('click', () => playback.seekToEnd());
   $('#btn-speed').addEventListener('click', () => { $('#btn-speed').textContent = `${playback.cycleSpeed()}x`; });

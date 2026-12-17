@@ -462,3 +462,34 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--trail-2)
 .map-error-title { margin: 0 0 6px; font-family: var(--serif); font-size: 16px; color: #ffb36b; }
 .map-error-msg { margin: 0 0 12px; font-size: 13px; line-height: 1.6; color: var(--text); }
 .map-error .banner-actions { justify-content: center; }
+
+/* ---------- ポケットモード ---------- */
+.pocket-btn {
+  position: absolute; z-index: 1000;
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--dock-h, 170px) + var(--safe-bottom) + 34px);
+  min-height: 44px; padding: 8px 20px; border-radius: 22px;
+  border: 1px solid var(--trail-2); background: var(--panel-solid); color: var(--trail);
+  font-family: var(--serif); font-size: 15px; white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+.pocket {
+  position: fixed; inset: 0; z-index: 8000;
+  display: grid; place-items: center; padding: 24px;
+  background: #000; color: #b9a878; text-align: center;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.pocket-inner { max-width: 340px; opacity: 0; transition: opacity 0.4s; }
+.pocket.lit .pocket-inner { opacity: 1; }
+.pocket-status { margin: 0 0 28px; font-family: var(--serif); font-size: 18px; line-height: 1.8; white-space: pre-line; font-variant-numeric: tabular-nums; }
+.pocket-ring { position: relative; width: 150px; height: 150px; padding: 0; border: 0; border-radius: 50%; background: none; font-size: 14px; line-height: 1.6; touch-action: none; }
+.pocket-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
+.pocket-ring circle { fill: none; stroke: #3a3322; stroke-width: 5; }
+.pocket-ring .pocket-progress { stroke: var(--trail); stroke-dasharray: 100; stroke-dashoffset: 100; }
+.pocket-ring.holding .pocket-progress { stroke-dashoffset: 0; transition: stroke-dashoffset 2s linear; }
+.pocket-help { margin: 28px 0 0; font-size: 12.5px; line-height: 1.8; color: #8a8068; }
+.pocket-note { margin: 12px 0 0; font-size: 13px; line-height: 1.7; color: #ffb36b; }
+/* 真っ黒にしている間は、後ろの地図を描かずに電池を節約する */
+body.pocket #app, body.pocket .toast { visibility: hidden; }
+/* 記録中のお知らせは、ポケットモードのボタンを隠さない高さに出す */
+body.recording .toast { bottom: calc(var(--dock-h, 170px) + var(--safe-bottom) + 92px); width: max-content; }
