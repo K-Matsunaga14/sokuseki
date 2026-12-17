@@ -10,7 +10,7 @@
 // ・位置データはここを通らない（IndexedDB に直接保存している）
 // =============================================================
 
-const VERSION = 'v1.1.2';              // ファイルを更新したらここを変える
+const VERSION = 'v1.2.0';              // ファイルを更新したらここを変える
 const APP_CACHE = `sokuseki-app-${VERSION}`;
 const TILE_CACHE = 'sokuseki-tiles-v2';      // v1 は 403 の時期のものなので作り直す
 // タイルサーバー（index.html の CSP、js/mapview.js の BASEMAPS と合わせる）
@@ -28,6 +28,7 @@ const APP_FILES = [
   './js/recorder.js',
   './js/mapview.js',
   './js/playback.js',
+  './js/pocket.js',
   './js/gpx.js',
   './js/crypto.js',
   './js/backup.js',

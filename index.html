@@ -86,6 +86,9 @@
       <button type="button" class="rune-btn" id="btn-help" aria-label="使い方と注意"><svg><use href="#i-help"/></svg></button>
     </nav>
 
+    <!-- 記録中だけ出る、ポケットモードのボタン -->
+    <button type="button" class="pocket-btn" id="btn-pocket" hidden>ポケットモード</button>
+
     <!-- 下部：タイムラインと記録ボタン -->
     <footer class="dock">
       <div class="timeline">
@@ -247,6 +250,7 @@
       <ul>
         <li>記録中はこのアプリを<strong>画面に表示したまま</strong>にしてください。</li>
         <li>対応端末では、記録中に画面が自動で消えないようにします（Screen Wake Lock）。画面は暗くしても大丈夫ですが、電源ボタンで消すと止まります。</li>
+        <li>ポケットに入れるときは、記録中に出る<strong>「ポケットモード」</strong>を押してください。画面をつけたまま真っ黒にして、誤操作を防ぎます。タップして輪を2秒長押しすると解除できます。</li>
         <li>止まっていた間は足跡が直線でつながります。アプリに戻れば記録は再開されます。</li>
         <li>バッテリーを多く使います。長時間の記録にはモバイルバッテリーがあると安心です。</li>
       </ul>
@@ -296,6 +300,19 @@
       <li>パソコンで試す: フォルダ内の <code>start.bat</code> をダブルクリック（http://localhost:8000/ が開きます）</li>
       <li>スマホで使う: GitHub Pages などの <strong>https://</strong> のURLで開いてください</li>
     </ul>
+  </div>
+
+  <!-- ポケットモード（記録中に画面を真っ黒にして、誤操作を防ぐ） -->
+  <div id="pocket" class="pocket" hidden>
+    <div class="pocket-inner">
+      <p class="pocket-status" id="pocket-status"></p>
+      <button type="button" class="pocket-ring" id="pocket-ring" aria-label="ポケットモードを解除">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle class="pocket-progress" cx="60" cy="60" r="54" pathLength="100"/></svg>
+        <span>2秒長押しで<br>解除</span>
+      </button>
+      <p class="pocket-help">まもなく真っ黒になります。タップするとこの画面が出ます。<br>電源ボタンで画面を消すと、記録が止まります。</p>
+      <p class="pocket-note" id="pocket-note" role="alert"></p>
+    </div>
   </div>
 
   <!-- 処理中表示 -->
