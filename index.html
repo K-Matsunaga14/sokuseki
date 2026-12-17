@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <!--
+    CSP（コンテンツセキュリティポリシー）
+    ・スクリプト／スタイル／フォントは自分自身（同梱ファイル）だけ
+    ・外部への通信先は地図タイルのサーバーだけを許可
+      （地理院タイル cyberjapandata.gsi.go.jp と OpenStreetMap tile.openstreetmap.org）
+    ・アクセス解析や外部CDNは一切使わない
+    ※ タイルサーバーを追加・変更したら img-src と connect-src の両方を書き換えること
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <!--
+    リファラーポリシー：他のサイトへはドメイン（https://xxx.github.io/）だけを送る。
+    OpenStreetMap のタイルサーバーは Referer がないと 403 で拒否するため no-referrer にはしない。
+    送られるのはサイトのアドレスだけで、位置データが送られることはない。
+  -->
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b2a2e">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="足跡帳">
+  <meta name="description" content="歩いた道を足跡として記録・再生する地図アプリ。データは端末内だけに保存します。">
+  <title>足跡帳</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- SVGアイコン定義（すべてオリジナル） -->
+  <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="15" r="1.4" fill="currentColor"/><circle cx="12" cy="15" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M6 4h11a3 3 0 0 1 0 6H8v8a2 2 0 1 1-4 0V6a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 18h10a2 2 0 0 0 0-4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 7h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.5l1.6 2.6 3-.6.6 3 2.6 1.6-1.5 2.9 1.5 2.9-2.6 1.6-.6 3-3-.6L12 21.5l-1.6-2.6-3 .6-.6-3-2.6-1.6L5.7 12 4.2 9.1l2.6-1.6.6-3 3 .6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.2 9.3a2.9 2.9 0 1 1 4.2 2.6c-.9.5-1.4 1.1-1.4 2.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="17.3" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-end" viewBox="0 0 24 24"><path d="M5 5v14l10-7z" fill="currentColor"/><rect x="16" y="5" width="3" height="14" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-foot" viewBox="0 0 24 24"><ellipse cx="9" cy="14" rx="3.2" ry="5" fill="currentColor" transform="rotate(-12 9 14)"/><circle cx="7.2" cy="6.6" r="1.3" fill="currentColor"/><circle cx="9.6" cy="5.6" r="1.2" fill="currentColor"/><circle cx="11.8" cy="6.3" r="1.1" fill="currentColor"/><ellipse cx="16.5" cy="9.5" rx="2.4" ry="3.8" fill="currentColor" opacity=".55" transform="rotate(10 16.5 9.5)"/></symbol>
+  </svg>
+
+  <div id="app">
+    <!-- 上部：タイトルと統計 -->
+    <header class="topbar">
+      <div class="crest" aria-hidden="true"><svg><use href="#i-foot"/></svg></div>
+      <div class="title-block">
+        <h1>足跡帳</h1>
+        <div class="subtitle" id="filter-label">すべての日付</div>
+      </div>
+      <dl class="stats">
+        <div><dt>距離</dt><dd id="stat-dist">0 m</dd></div>
+        <div><dt>時間</dt><dd id="stat-time">0秒</dd></div>
+      </dl>
+    </header>
+
+    <!-- 地図 -->
+    <div id="map" aria-label="地図"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <!-- 地図タイルを読み込めなかったときの案内 -->
+    <div id="map-error" class="map-error" role="alert" hidden>
+      <p class="map-error-title">地図を読み込めませんでした</p>
+      <p class="map-error-msg" id="map-error-msg"></p>
+      <div class="banner-actions">
+        <button type="button" class="btn small primary" id="map-retry">再読み込み</button>
+        <button type="button" class="btn small" id="map-switch">地図の種類を変える</button>
+      </div>
+    </div>
+
+    <!-- お知らせ（ホーム画面追加・バックアップ・記録再開など） -->
+    <div id="banners" aria-live="polite"></div>
+
+    <!-- 右側のボタン -->
+    <nav class="side">
+      <button type="button" class="rune-btn" id="btn-locate" aria-label="現在地へ移動"><svg><use href="#i-locate"/></svg></button>
+      <button type="button" class="rune-btn" id="btn-dates" aria-label="日付と記録の一覧"><svg><use href="#i-calendar"/></svg></button>
+      <button type="button" class="rune-btn" id="btn-data" aria-label="書き出し・読み込み"><svg><use href="#i-scroll"/></svg></button>
+      <button type="button" class="rune-btn" id="btn-settings" aria-label="設定"><svg><use href="#i-gear"/></svg></button>
+      <button type="button" class="rune-btn" id="btn-help" aria-label="使い方と注意"><svg><use href="#i-help"/></svg></button>
+    </nav>
+
+    <!-- 下部：タイムラインと記録ボタン -->
+    <footer class="dock">
+      <div class="timeline">
+        <button type="button" class="tl-btn" id="btn-play" aria-label="再生"><svg><use href="#i-play" id="play-icon"/></svg></button>
+        <div class="tl-track">
+          <input type="range" id="slider" min="0" max="10000" value="10000" step="1" aria-label="タイムライン">
+          <div class="tl-labels"><span id="tl-start">--:--</span><span id="tl-now" class="tl-now">すべて</span><span id="tl-end">--:--</span></div>
+        </div>
+        <button type="button" class="tl-btn speed" id="btn-speed" aria-label="再生速度">10x</button>
+        <button type="button" class="tl-btn" id="btn-end" aria-label="最後まで表示"><svg><use href="#i-end"/></svg></button>
+      </div>
+      <div class="rec-row">
+        <div class="rec-info" id="rec-info">
+          <div class="rec-state" id="rec-state">待機中</div>
+          <div class="rec-detail" id="rec-detail">GPS: 確認中…</div>
+        </div>
+        <button type="button" class="rec-btn" id="btn-rec" aria-pressed="false">
+          <span class="rec-ring" aria-hidden="true"></span>
+          <span class="rec-label" id="rec-label">記録開始</span>
+        </button>
+        <div class="rec-info right">
+          <div class="rec-state small" id="rec-dist">—</div>
+          <div class="rec-detail" id="rec-wake">画面ロック防止: —</div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 日付・記録一覧 -->
+  <dialog id="dlg-dates" class="sheet">
+    <header class="sheet-head"><h2>足跡の記録</h2><button type="button" class="close" data-close aria-label="閉じる">×</button></header>
+    <div class="sheet-body">
+      <p class="hint">表示する日付を選んでください（複数選択可）。</p>
+      <div class="chip-row">
+        <button type="button" class="chip" id="dates-all">すべて</button>
+        <button type="button" class="chip" id="dates-today">今日</button>
+        <button type="button" class="chip" id="dates-none">選択解除</button>
+      </div>
+      <ul class="date-list" id="date-list"></ul>
+      <p class="empty" id="dates-empty" hidden>まだ記録がありません。「記録開始」を押して歩いてみましょう。</p>
+    </div>
+  </dialog>
+
+  <!-- 書き出し・読み込み・バックアップ -->
+  <dialog id="dlg-data" class="sheet">
+    <header class="sheet-head"><h2>書き出し・読み込み</h2><button type="button" class="close" data-close aria-label="閉じる">×</button></header>
+    <div class="sheet-body">
+      <section class="card">
+        <h3>バックアップ</h3>
+        <p class="hint" id="backup-last">最後のバックアップ: なし</p>
+        <label class="field">形式
+          <select id="export-format">
+            <option value="json">JSON（このアプリで完全に復元できる）</option>
+            <option value="gpx">GPX（他の地図アプリでも開ける）</option>
+          </select>
+        </label>
+        <label class="field">パスワード（任意・暗号化する場合）
+          <input type="password" id="export-pass" autocomplete="new-password" placeholder="空欄なら暗号化しない">
+        </label>
+        <label class="field">パスワード（確認）
+          <input type="password" id="export-pass2" autocomplete="new-password">
+        </label>
+        <p class="hint small">暗号化は AES-GCM（256bit）、鍵はパスワードから PBKDF2 で作ります。パスワードを忘れると復元できません。</p>
+        <button type="button" class="btn primary" id="btn-export">全記録を書き出す</button>
+      </section>
+      <section class="card">
+        <h3>読み込み・復元</h3>
+        <p class="hint">このアプリのバックアップ（暗号化したものも可）や、他のアプリの GPX ファイルを取り込めます。同じ記録は重複して取り込みません。</p>
+        <input type="file" id="import-file" accept=".gpx,.json,application/gpx+xml,application/json,application/xml,text/xml" hidden>
+        <button type="button" class="btn" id="btn-import">ファイルを選ぶ</button>
+      </section>
+      <section class="card danger">
+        <h3>全記録の削除</h3>
+        <p class="hint">記録ごと・日付ごとの削除は「足跡の記録」（カレンダーのボタン）からできます。</p>
+        <button type="button" class="btn danger" id="btn-wipe">すべての記録を削除</button>
+      </section>
+    </div>
+  </dialog>
+
+  <!-- 設定 -->
+  <dialog id="dlg-settings" class="sheet">
+    <header class="sheet-head"><h2>設定</h2><button type="button" class="close" data-close aria-label="閉じる">×</button></header>
+    <div class="sheet-body">
+      <section class="card">
+        <h3>データの保存</h3>
+        <dl class="kv">
+          <dt>永続ストレージ</dt><dd id="set-persist">確認中…</dd>
+          <dt>使用量</dt><dd id="set-usage">—</dd>
+          <dt>ホーム画面から起動</dt><dd id="set-standalone">—</dd>
+          <dt>最後のバックアップ</dt><dd id="set-backup">—</dd>
+        </dl>
+        <p class="hint small">記録はこの端末のブラウザ内（IndexedDB）にだけ保存され、外部には送信されません。地図の画像を取りに行くときだけ、地図サーバー（国土地理院 または OpenStreetMap）と通信します。</p>
+        <button type="button" class="btn" id="btn-persist">永続化をもう一度要求</button>
+        <button type="button" class="btn" id="btn-install" hidden>ホーム画面に追加</button>
+      </section>
+      <section class="card">
+        <h3>地図</h3>
+        <label class="field row">地図の種類
+          <select id="set-basemap">
+            <option value="gsi">地理院地図（国土地理院）</option>
+            <option value="osm">OpenStreetMap</option>
+          </select>
+        </label>
+        <p class="hint small">地図の画像を取得するとき、地図サーバーにはこのサイトのアドレス（ドメイン）だけが伝わります。位置の記録は送られません。一度表示した範囲の地図だけを端末に保存し、オフラインでも表示できるようにします（表示していない範囲の先読みはしません）。</p>
+      </section>
+      <section class="card">
+        <h3>記録の精度</h3>
+        <label class="field row">捨てる精度のしきい値
+          <select id="set-acc">
+            <option value="15">15 m</option><option value="20">20 m</option><option value="30">30 m</option><option value="50">50 m</option><option value="100">100 m</option>
+          </select>
+        </label>
+        <label class="field row">保存する移動距離
+          <select id="set-dist">
+            <option value="3">3 m</option><option value="5">5 m</option><option value="10">10 m</option><option value="20">20 m</option>
+          </select>
+        </label>
+        <label class="field row">止まっているときの保存間隔
+          <select id="set-hb">
+            <option value="10">10 秒</option><option value="30">30 秒</option><option value="60">60 秒</option><option value="300">5 分</option>
+          </select>
+        </label>
+        <label class="field row check"><input type="checkbox" id="set-wake"> 記録中は画面を消さない（Wake Lock）</label>
+        <p class="hint small" id="wake-support"></p>
+      </section>
+      <section class="card">
+        <h3>再生</h3>
+        <label class="field row check"><input type="checkbox" id="set-skipgaps"> 長い空白時間（2分以上）をとばして再生</label>
+      </section>
+      <section class="card">
+        <h3>パスコードロック</h3>
+        <p class="hint" id="pass-status">未設定</p>
+        <p class="hint small">起動時と、1分以上アプリを離れたときにパスコードを求めます。画面ののぞき見を防ぐための機能で、端末内の記録そのものは暗号化されません。</p>
+        <button type="button" class="btn" id="btn-pass-set">パスコードを設定</button>
+        <button type="button" class="btn" id="btn-pass-clear" hidden>パスコードを解除</button>
+        <button type="button" class="btn" id="btn-lock-now" hidden>今すぐロック</button>
+      </section>
+      <section class="card">
+        <h3>このアプリについて</h3>
+        <p class="hint small">地図：地理院タイル（出典：国土地理院）／ &copy; OpenStreetMap contributors（ODbL）。地図表示：Leaflet（BSD-2-Clause、同梱）。</p>
+        <p class="hint small" id="app-version"></p>
+      </section>
+    </div>
+  </dialog>
+
+  <!-- 使い方と注意 -->
+  <dialog id="dlg-help" class="sheet">
+    <header class="sheet-head"><h2>使い方と注意</h2><button type="button" class="close" data-close aria-label="閉じる">×</button></header>
+    <div class="sheet-body prose">
+      <h3>使い方</h3>
+      <ol>
+        <li>「記録開始」を押すと、GPSで歩いた道を記録します。</li>
+        <li>地図には足跡が点線で表示されます。日付ごとに色が変わります。</li>
+        <li>下のタイムラインを動かすと、その時刻までの足跡だけが表示されます。▶ を押すと足跡が時間順に伸びていきます。</li>
+        <li>カレンダーのボタンで表示する日付を絞り込めます。</li>
+      </ol>
+      <h3>⚠ 記録が止まる場合があります</h3>
+      <p>ブラウザで動くアプリなので、<strong>画面を消したり、別のアプリに切り替えたりすると位置の記録が止まる</strong>ことがあります。特に iPhone（Safari）ではほぼ確実に止まります。</p>
+      <ul>
+        <li>記録中はこのアプリを<strong>画面に表示したまま</strong>にしてください。</li>
+        <li>対応端末では、記録中に画面が自動で消えないようにします（Screen Wake Lock）。画面は暗くしても大丈夫ですが、電源ボタンで消すと止まります。</li>
+        <li>止まっていた間は足跡が直線でつながります。アプリに戻れば記録は再開されます。</li>
+        <li>バッテリーを多く使います。長時間の記録にはモバイルバッテリーがあると安心です。</li>
+      </ul>
+      <h3>データとプライバシー</h3>
+      <ul>
+        <li>位置の記録は<strong>この端末の中だけ</strong>に保存され、どこにも送信されません。</li>
+        <li>通信するのは地図の画像（国土地理院 または OpenStreetMap）を取得するときだけです。このとき地図サーバーにはサイトのアドレスだけが伝わり、位置の記録は送られません。一度見た範囲の地図はオフラインでも表示できます。</li>
+        <li>ブラウザのデータ消去や、Safariの自動削除（ホーム画面に追加していない場合）で記録が消えることがあります。<strong>ホーム画面に追加</strong>し、<strong>定期的にバックアップ</strong>してください。</li>
+      </ul>
+    </div>
+  </dialog>
+
+  <!-- パスワード／パスコード入力（汎用） -->
+  <dialog id="dlg-prompt" class="sheet small-sheet">
+    <form method="dialog" id="prompt-form">
+      <header class="sheet-head"><h2 id="prompt-title">入力</h2></header>
+      <div class="sheet-body">
+        <p class="hint" id="prompt-msg"></p>
+        <input type="password" id="prompt-input" autocomplete="off">
+        <input type="password" id="prompt-input2" autocomplete="off" hidden>
+        <p class="hint error" id="prompt-error"></p>
+        <div class="btn-row">
+          <button type="button" class="btn" id="prompt-cancel">キャンセル</button>
+          <button type="submit" class="btn primary" id="prompt-ok">OK</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- パスコードロック画面 -->
+  <div id="lock" class="lock" hidden>
+    <div class="lock-inner">
+      <div class="crest big" aria-hidden="true"><svg><use href="#i-foot"/></svg></div>
+      <h2>足跡帳</h2>
+      <p id="lock-msg">パスコードを入力</p>
+      <div id="lock-dots" class="lock-dots"></div>
+      <div id="lock-pad" class="lock-pad"></div>
+      <button type="button" class="link-btn" id="lock-forgot">パスコードを忘れた</button>
+    </div>
+  </div>
+
+  <!-- 起動に失敗したときの案内（app.js が読み込めれば消える。2秒後から表示） -->
+  <div id="boot-error" class="boot-error" role="alert">
+    <h2>アプリを読み込めませんでした</h2>
+    <p><strong>index.html をダブルクリックで直接開いた場合</strong>（アドレスが <code>file://</code> で始まる場合）は、ブラウザの制限で動きません。</p>
+    <ul>
+      <li>パソコンで試す: フォルダ内の <code>start.bat</code> をダブルクリック（http://localhost:8000/ が開きます）</li>
+      <li>スマホで使う: GitHub Pages などの <strong>https://</strong> のURLで開いてください</li>
+    </ul>
+  </div>
+
+  <!-- 処理中表示 -->
+  <div id="busy" class="busy" hidden><div class="spinner"></div><p id="busy-msg">処理中…</p></div>
+  <!-- 短いお知らせ -->
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
